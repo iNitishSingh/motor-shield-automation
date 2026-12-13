@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Create Customer | Insurance Portal</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><strong>Insurance Portal (Mock)</strong><a href="/dashboard.html">Dashboard</a></header>
+<main>
+  <h1>Create Customer</h1>
+  <form id="customerForm">
+    <label for="firstName">First Name</label><input id="firstName">
+    <label for="lastName">Last Name</label><input id="lastName">
+    <label for="dob">Date of Birth</label><input id="dob" type="date">
+    <label for="email">Email</label><input id="email" type="email">
+    <label for="mobile">Mobile Number</label><input id="mobile" maxlength="10">
+    <label for="city">City</label>
+    <input id="city" list="cityList" autocomplete="off">
+    <datalist id="cityList"></datalist>
+    <button type="submit">Create Customer</button>
+  </form>
+  <p id="spinner" hidden>Saving customer...</p>
+  <div id="result" hidden>
+    <p class="success">Customer created successfully</p>
+    <p>Customer ID: <strong data-testid="customer-id"></strong></p>
+    <button id="getQuote">Get Quote</button>
+  </div>
+  <div role="alert" hidden></div>
+</main>
+<script src="/app.js"></script>
+<script>
+portal.guard();
+// Autocomplete: options appear only after typing 2+ characters (simulates a lookup API)
+const CITIES = ['Mumbai', 'Mumbra', 'Pune', 'Nagpur', 'Nashik', 'Navi Mumbai', 'Bengaluru', 'Delhi'];
+city.addEventListener('input', () => {
+  const v = city.value.toLowerCase();
+  cityList.innerHTML = v.length < 2 ? '' : CITIES.filter((c) => c.toLowerCase().startsWith(v)).map((c) => `<option value="${c}">`).join('');
+});
+let customerId;
+customerForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    const c = await portal.withSpinner(() => portal.api('POST', '/api/customers', {
+      firstName: firstName.value, lastName: lastName.value, dateOfBirth: dob.value,
+      email: email.value, mobile: mobile.value, city: city.value,
+    }));
+    customerId = c.customerId;
+    document.querySelector('[data-testid=customer-id]').textContent = customerId;
+    result.hidden = false;
+  } catch (err) { portal.showError(err.message); }
+});
+getQuote.onclick = () => { location.href = '/quote.html?customerId=' + customerId; };
+</script>
+</body></html>

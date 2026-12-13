@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Payment | Insurance Portal</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><strong>Insurance Portal (Mock)</strong><a href="/dashboard.html">Dashboard</a></header>
+<main>
+  <h1>Payment</h1>
+  <p>Application ID: <strong data-testid="pay-application-id"></strong></p>
+  <p>Amount Payable: <strong data-testid="amount-payable"></strong></p>
+  <!-- Payment gateway is loaded in an IFRAME, like real gateways (Razorpay, PayU...) -->
+  <iframe id="gatewayFrame" title="Payment Gateway" name="gateway"></iframe>
+  <section id="payResult" hidden>
+    <p data-testid="payment-status"></p>
+    <p>Transaction Ref: <strong data-testid="txn-ref"></strong></p>
+    <p id="spinner" hidden>Issuing policy...</p>
+    <a id="policyLink" hidden>View Policy</a>
+  </section>
+  <div role="alert" hidden></div>
+</main>
+<script src="/app.js"></script>
+<script>
+portal.guard();
+const applicationId = portal.param('applicationId');
+document.querySelector('[data-testid=pay-application-id]').textContent = applicationId;
+portal.api('GET', '/api/applications/' + applicationId).then((app) => {
+  document.querySelector('[data-testid=amount-payable]').textContent = portal.money(app.amountDue);
+  // Gateway URL is built dynamically with a session id -> "dynamic iframe"
+  gatewayFrame.src = `/gateway.html?session=${Date.now()}&applicationId=${applicationId}&amount=${app.amountDue}`;
+}).catch((e) => portal.showError(e.message));
+
+// The gateway iframe posts the result back to the parent page
+window.addEventListener('message', async (ev) => {
+  if (ev.data.type !== 'PAYMENT_RESULT') return;
+  const p = ev.data.payment;
+  payResult.hidden = false;
+  document.querySelector('[data-testid=payment-status]').textContent = `Payment ${p.status}`;
+  document.querySelector('[data-testid=payment-status]').className = p.status === 'SUCCESS' ? 'success' : '';
+  document.querySelector('[data-testid=txn-ref]').textContent = p.transactionRef;
+  if (p.status !== 'SUCCESS') return;
+  const policy = await portal.withSpinner(() => portal.api('POST', '/api/policies', { applicationId, paymentId: p.paymentId }));
+  policyLink.href = '/policy.html?policyNumber=' + encodeURIComponent(policy.policyNumber);
+  policyLink.target = '_blank'; // opens a NEW TAB -> multi-tab handling practice
+  policyLink.hidden = false;
+});
+</script>
+</body></html>

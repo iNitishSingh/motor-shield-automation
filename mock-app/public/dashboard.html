@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Dashboard | Insurance Portal</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><strong>Insurance Portal (Mock)</strong><span>Welcome, <span data-testid="logged-in-user"></span> | <a href="#" id="logout">Logout</a></span></header>
+<main>
+  <h1>Dashboard</h1>
+  <nav><a href="/customer.html">Create New Customer</a> | <a href="#" id="searchLink">Search Policy</a></nav>
+  <section id="searchSection" hidden>
+    <label for="policySearch">Policy Number</label>
+    <input id="policySearch" placeholder="POL/HLT/2026/100001">
+    <button id="searchBtn">Search</button>
+  </section>
+  <h2>My Quotes</h2>
+  <table data-testid="quotes-table">
+    <thead><tr><th>Quote ID</th><th>Customer ID</th><th>Product</th><th>Sum Insured</th><th>Total Premium</th><th>Status</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <div>
+    <button id="prevPage">Previous</button>
+    <span data-testid="page-info"></span>
+    <button id="nextPage">Next</button>
+  </div>
+  <div role="alert" hidden></div>
+</main>
+<script src="/app.js"></script>
+<script>
+portal.guard();
+document.querySelector('[data-testid=logged-in-user]').textContent = localStorage.getItem('username');
+document.getElementById('logout').onclick = () => { localStorage.clear(); location.href = '/login.html'; };
+document.getElementById('searchLink').onclick = (e) => { e.preventDefault(); searchSection.hidden = false; };
+document.getElementById('searchBtn').onclick = () => { location.href = '/policy.html?policyNumber=' + encodeURIComponent(policySearch.value); };
+let page = 1; const size = 5;
+async function load() {
+  const data = await portal.api('GET', `/api/quotes?page=${page}&size=${size}`);
+  const tbody = document.querySelector('[data-testid=quotes-table] tbody');
+  tbody.innerHTML = data.items.map((q) => `<tr><td>${q.quoteId}</td><td>${q.customerId}</td><td>${q.productName}</td>
+    <td>${portal.money(q.sumInsured)}</td><td>${portal.money(q.premium.totalPremium)}</td><td>${q.status}</td></tr>`).join('');
+  const pages = Math.max(1, Math.ceil(data.total / size));
+  document.querySelector('[data-testid=page-info]').textContent = `Page ${page} of ${pages}`;
+  prevPage.disabled = page <= 1; nextPage.disabled = page >= pages;
+}
+prevPage.onclick = () => { page--; load(); };
+nextPage.onclick = () => { page++; load(); };
+load().catch((e) => portal.showError(e.message));
+</script>
+</body></html>

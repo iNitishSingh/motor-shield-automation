@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mock Payment Gateway</title><link rel="stylesheet" href="/style.css"></head>
+<body style="background:#fff">
+<div style="padding:12px">
+  <h2>SecurePay (Mock Gateway)</h2>
+  <fieldset>
+    <legend>Payment Method</legend>
+    <label><input type="radio" name="method" value="CARD" checked> Card</label>
+    <label><input type="radio" name="method" value="UPI"> UPI</label>
+  </fieldset>
+  <div id="cardFields">
+    <label for="cardNumber">Card Number</label><input id="cardNumber" placeholder="4111 1111 1111 1111">
+    <label for="cvv">CVV</label><input id="cvv" maxlength="3" type="password">
+  </div>
+  <div id="upiFields" hidden><label for="upiId">UPI ID</label><input id="upiId" placeholder="name@bank"></div>
+  <button id="payNow">Pay Now</button>
+</div>
+<script>
+const q = new URLSearchParams(location.search);
+document.querySelectorAll('input[name=method]').forEach((r) => r.onchange = () => {
+  const upi = document.querySelector('input[value=UPI]').checked;
+  cardFields.hidden = upi; upiFields.hidden = !upi;
+});
+payNow.onclick = async () => {
+  payNow.disabled = true;
+  const method = document.querySelector('input[name=method]:checked').value;
+  const res = await fetch('/api/payments', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('accessToken') },
+    body: JSON.stringify({ applicationId: q.get('applicationId'), amount: Number(q.get('amount')), method, cardNumber: cardNumber.value, upiId: upiId.value }),
+  });
+  const payment = await res.json();
+  parent.postMessage({ type: 'PAYMENT_RESULT', payment }, '*');
+};
+</script>
+</body></html>

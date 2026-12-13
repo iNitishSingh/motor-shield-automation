@@ -1,0 +1,15 @@
+body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f9; color: #222; }
+header { background: #0b3d6b; color: #fff; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; }
+header a { color: #fff; }
+main { max-width: 760px; margin: 24px auto; background: #fff; padding: 24px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+label { display: block; margin: 12px 0 4px; font-weight: bold; }
+input, select { padding: 8px; width: 100%; box-sizing: border-box; }
+input[type=checkbox], input[type=radio] { width: auto; }
+button { margin-top: 16px; padding: 10px 18px; background: #0b6bcb; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
+button:disabled { background: #9bb; }
+table { border-collapse: collapse; width: 100%; margin-top: 16px; }
+th, td { border: 1px solid #ccd; padding: 6px 10px; text-align: left; }
+[role=alert] { color: #b00020; margin-top: 12px; }
+.success { color: #1b7f3a; font-weight: bold; }
+#spinner { color: #555; }
+iframe { width: 100%; height: 330px; border: 1px solid #ccd; }

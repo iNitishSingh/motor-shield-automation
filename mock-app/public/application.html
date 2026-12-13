@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Application | Insurance Portal</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><strong>Insurance Portal (Mock)</strong><a href="/dashboard.html">Dashboard</a></header>
+<main>
+  <h1>Proposal Application</h1>
+  <p>Quote ID: <strong data-testid="app-quote-id"></strong></p>
+  <label for="nomineeName">Nominee Name</label><input id="nomineeName">
+  <label for="relation">Nominee Relation</label>
+  <select id="relation"><option value="">-- Select --</option><option>Spouse</option><option>Father</option><option>Mother</option><option>Son</option><option>Daughter</option></select>
+  <label><input type="checkbox" id="declaration"> I declare that the information provided is true</label>
+  <button id="submitApp">Submit Application</button>
+  <p id="spinner" hidden>Submitting application...</p>
+  <section id="appResult" hidden>
+    <p class="success">Application submitted</p>
+    <p>Application ID: <strong data-testid="application-id"></strong></p>
+    <p>Amount Due: <strong data-testid="amount-due"></strong></p>
+    <button id="toPayment">Proceed to Payment</button>
+  </section>
+  <div role="alert" hidden></div>
+</main>
+<script src="/app.js"></script>
+<script>
+portal.guard();
+const quoteId = portal.param('quoteId');
+document.querySelector('[data-testid=app-quote-id]').textContent = quoteId;
+let app;
+submitApp.onclick = async () => {
+  // Native browser dialog - Playwright must handle it with page.on('dialog')
+  if (!confirm('Submit this application? Details cannot be edited after submission.')) return;
+  try {
+    app = await portal.withSpinner(() => portal.api('POST', '/api/applications', {
+      quoteId, nomineeName: nomineeName.value, nomineeRelation: relation.value, declarationAccepted: declaration.checked,
+    }));
+    document.querySelector('[data-testid=application-id]').textContent = app.applicationId;
+    document.querySelector('[data-testid=amount-due]').textContent = portal.money(app.amountDue);
+    appResult.hidden = false;
+  } catch (e) { portal.showError(e.message); }
+};
+toPayment.onclick = () => { location.href = '/payment.html?applicationId=' + app.applicationId; };
+</script>
+</body></html>

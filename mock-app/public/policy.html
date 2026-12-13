@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Policy Details | Insurance Portal</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><strong>Insurance Portal (Mock)</strong><a href="/dashboard.html">Dashboard</a></header>
+<main>
+  <h1>Policy Details</h1>
+  <table data-testid="policy-table"><tbody></tbody></table>
+  <button id="download">Download Policy Schedule</button>
+  <div role="alert" hidden></div>
+</main>
+<script src="/app.js"></script>
+<script>
+portal.guard();
+const policyNumber = portal.param('policyNumber');
+const LABELS = { policyNumber: 'Policy Number', status: 'Status', productName: 'Product', insuredName: 'Insured Name',
+  sumInsured: 'Sum Insured', totalPremium: 'Total Premium', nomineeName: 'Nominee', startDate: 'Start Date', endDate: 'End Date' };
+let policy;
+portal.api('GET', '/api/policies/' + encodeURIComponent(policyNumber)).then((p) => {
+  policy = p;
+  document.querySelector('[data-testid=policy-table] tbody').innerHTML = Object.entries(LABELS).map(([k, label]) => {
+    const v = ['sumInsured', 'totalPremium'].includes(k) ? portal.money(p[k]) : p[k];
+    return `<tr><th>${label}</th><td data-field="${k}">${v}</td></tr>`;
+  }).join('');
+}).catch((e) => portal.showError(e.message));
+download.onclick = () => {
+  const text = Object.entries(LABELS).map(([k, l]) => `${l}: ${policy[k]}`).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  a.download = `PolicySchedule_${policy.policyNumber.replace(/\//g, '_')}.txt`;
+  a.click();
+};
+</script>
+</body></html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Login | Insurance Portal</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><strong>Insurance Portal (Mock)</strong></header>
+<main>
+  <h1>Agent Login</h1>
+  <form id="loginForm">
+    <label for="username">Username</label>
+    <input id="username" name="username" autocomplete="username">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password">
+    <button type="submit">Login</button>
+  </form>
+  <div role="alert" hidden></div>
+</main>
+<script src="/app.js"></script>
+<script>
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const res = await fetch('/api/auth/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: username.value, password: password.value }),
+  });
+  const data = await res.json();
+  if (!res.ok) return portal.showError(data.error.message);
+  localStorage.setItem('accessToken', data.accessToken);
+  localStorage.setItem('username', data.username);
+  location.href = '/dashboard.html';
+});
+</script>
+</body></html>
