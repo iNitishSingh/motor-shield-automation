@@ -52,6 +52,31 @@ function calculatePremium({ age, sumInsured, criticalIllness, tenureYears = 1 })
   return { rate, basePremium, riderPremium, discount, netPremium, gst, totalPremium: round2(netPremium + gst) };
 }
 
+// ---------- Motor premium rules (BRD v1.2, section 3) ----------
+const MOTOR_PRODUCT_CODE = 'MOT-PVT';
+const MOTOR_TP_PREMIUM = 3416;
+const MOTOR_NCB_SLABS = [0, 20, 25, 35, 45, 50];
+const MOTOR_IDV_MIN = 100000;
+const MOTOR_IDV_MAX = 5000000;
+const MOTOR_ZERO_DEP_MAX_AGE = 5;
+const MOTOR_OD_RATES = [ // own-damage rate (% of IDV) by vehicle age in years
+  { maxAge: 1, rate: 3.0 },
+  { maxAge: 3, rate: 2.6 },
+  { maxAge: 5, rate: 2.2 },
+  { maxAge: Infinity, rate: 1.8 },
+];
+
+function calculateMotorPremium({ idv, vehicleAgeYears, ncbPercent = 0, zeroDep = false }) {
+  const { rate } = MOTOR_OD_RATES.find((b) => vehicleAgeYears <= b.maxAge);
+  const odPremium = round2((idv * rate) / 100);
+  const zeroDepPremium = zeroDep ? round2(odPremium * 0.15) : 0;
+  const ncbDiscount = round2(((odPremium + zeroDepPremium) * ncbPercent) / 100);
+  const tpPremium = MOTOR_TP_PREMIUM;
+  const netPremium = round2(odPremium + zeroDepPremium - ncbDiscount + tpPremium);
+  const gst = round2(netPremium * 0.18);
+  return { rate, odPremium, zeroDepPremium, ncbPercent, ncbDiscount, tpPremium, netPremium, gst, totalPremium: round2(netPremium + gst) };
+}
+
 // ---------- Small HTTP helpers ----------
 function send(res, status, body, headers = {}) {
   res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
@@ -142,6 +167,36 @@ async function handleApi(req, res, url) {
 
   // ----- Quotes -----
   if (resource === 'quotes') {
+    if (req.method === 'POST' && !id && body.productCode === MOTOR_PRODUCT_CODE) {
+      const missing = requireFields(body, ['customerId', 'idv', 'vehicleAgeYears']);
+      if (missing.length) return error(res, 422, 'VALIDATION_ERROR', 'Mandatory fields missing', missing);
+      const customer = db.customers[body.customerId];
+      if (!customer) return error(res, 404, 'NOT_FOUND', `Customer ${body.customerId} not found`);
+      const idv = Number(body.idv);
+      const vehicleAgeYears = Number(body.vehicleAgeYears);
+      const ncbPercent = Number(body.ncbPercent ?? 0);
+      const zeroDep = body.zeroDep === true;
+      if (!Number.isFinite(idv) || idv < MOTOR_IDV_MIN || idv > MOTOR_IDV_MAX) {
+        return error(res, 422, 'VALIDATION_ERROR', `idv must be between ${MOTOR_IDV_MIN} and ${MOTOR_IDV_MAX}`, ['idv']);
+      }
+      if (!Number.isFinite(vehicleAgeYears) || vehicleAgeYears < 0) {
+        return error(res, 422, 'VALIDATION_ERROR', 'vehicleAgeYears must be 0 or more', ['vehicleAgeYears']);
+      }
+      if (!MOTOR_NCB_SLABS.includes(ncbPercent)) {
+        return error(res, 422, 'VALIDATION_ERROR', `ncbPercent must be one of ${MOTOR_NCB_SLABS.join(', ')}`, ['ncbPercent']);
+      }
+      if (zeroDep && vehicleAgeYears > MOTOR_ZERO_DEP_MAX_AGE) {
+        return error(res, 422, 'VALIDATION_ERROR', `Zero depreciation is allowed only for vehicles up to ${MOTOR_ZERO_DEP_MAX_AGE} years old`, ['zeroDep']);
+      }
+      const premium = calculateMotorPremium({ idv, vehicleAgeYears, ncbPercent, zeroDep });
+      const quote = {
+        quoteId: nextId('QT'), customerId: customer.customerId, productCode: MOTOR_PRODUCT_CODE,
+        productName: 'Motor Shield Private Car', sumInsured: idv, idv, vehicleAgeYears, ncbPercent, zeroDep,
+        tenureYears: 1, premium, status: 'QUOTED', validTill: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10),
+      };
+      db.quotes[quote.quoteId] = quote;
+      return send(res, 201, quote);
+    }
     if (req.method === 'POST' && !id) {
       const missing = requireFields(body, ['customerId', 'productCode', 'sumInsured']);
       if (missing.length) return error(res, 422, 'VALIDATION_ERROR', 'Mandatory fields missing', missing);
@@ -221,7 +276,7 @@ async function handleApi(req, res, url) {
       const start = new Date(); start.setDate(start.getDate() + 1);
       const end = new Date(start); end.setFullYear(end.getFullYear() + quote.tenureYears); end.setDate(end.getDate() - 1);
       const policy = {
-        policyNumber: `POL/HLT/${new Date().getFullYear()}/${++counters.POL}`,
+        policyNumber: `POL/${quote.productCode === MOTOR_PRODUCT_CODE ? 'MOT' : 'HLT'}/${new Date().getFullYear()}/${++counters.POL}`,
         status: 'ISSUED', productName: quote.productName, customerId: customer.customerId,
         insuredName: `${customer.firstName} ${customer.lastName}`, sumInsured: quote.sumInsured,
         totalPremium: quote.premium.totalPremium, nomineeName: app.nomineeName,
@@ -262,4 +317,4 @@ const server = http.createServer(async (req, res) => {
 if (require.main === module) {
   server.listen(PORT, () => console.log(`Mock Insurance Portal running at http://localhost:${PORT}`));
 }
-module.exports = { server, calculatePremium };
+module.exports = { server, calculatePremium, calculateMotorPremium };
