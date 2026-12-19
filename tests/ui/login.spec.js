@@ -1,6 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { LoginPage } = require('../../pages/LoginPage');
 const envConfig = require('../../config/env.config');
+test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe('Login Page Tests', () => {
 
