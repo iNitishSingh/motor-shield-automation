@@ -10,17 +10,39 @@
     <option value="">-- Select --</option>
     <option value="HLT-IND">Health Shield Individual</option>
     <option value="HLT-FAM">Health Shield Family</option>
+    <option value="MOT-PVT">Motor Shield Private Car</option>
   </select>
-  <label for="sumInsured">Sum Insured</label>
-  <select id="sumInsured">
-    <option value="300000">3,00,000</option>
-    <option value="500000">5,00,000</option>
-    <option value="1000000">10,00,000</option>
-    <option value="2500000">25,00,000</option>
-  </select>
-  <label for="tenure">Policy Tenure</label>
-  <select id="tenure"><option value="1">1 Year</option><option value="2">2 Years</option></select>
-  <label><input type="checkbox" id="ci"> Add Critical Illness Rider</label>
+
+  <div id="healthFields">
+    <label for="sumInsured">Sum Insured</label>
+    <select id="sumInsured">
+      <option value="300000">3,00,000</option>
+      <option value="500000">5,00,000</option>
+      <option value="1000000">10,00,000</option>
+      <option value="2500000">25,00,000</option>
+    </select>
+    <label for="tenure">Policy Tenure</label>
+    <select id="tenure"><option value="1">1 Year</option><option value="2">2 Years</option></select>
+    <label><input type="checkbox" id="ci"> Add Critical Illness Rider</label>
+  </div>
+
+  <div id="motorFields" hidden>
+    <label for="idv">Insured Declared Value (IDV)</label>
+    <input id="idv" type="number" inputmode="numeric" placeholder="100000 to 5000000">
+    <label for="vehicleAge">Vehicle Age (years)</label>
+    <input id="vehicleAge" type="number" inputmode="numeric" min="0">
+    <label for="ncb">No Claim Bonus (NCB)</label>
+    <select id="ncb">
+      <option value="0">0%</option>
+      <option value="20">20%</option>
+      <option value="25">25%</option>
+      <option value="35">35%</option>
+      <option value="45">45%</option>
+      <option value="50">50%</option>
+    </select>
+    <label><input type="checkbox" id="zeroDep"> Add Zero Depreciation</label>
+  </div>
+
   <button id="calculate">Calculate Premium</button>
   <p id="spinner" hidden>Calculating premium...</p>
   <section id="quoteSection" hidden>
@@ -29,10 +51,15 @@
       <tbody>
         <tr><th>Quote ID</th><td data-field="quoteId"></td></tr>
         <tr><th>Product</th><td data-field="productName"></td></tr>
-        <tr><th>Sum Insured</th><td data-field="sumInsured"></td></tr>
-        <tr><th>Base Premium</th><td data-field="basePremium"></td></tr>
-        <tr><th>Rider Premium</th><td data-field="riderPremium"></td></tr>
-        <tr><th>Discount</th><td data-field="discount"></td></tr>
+        <tr class="health-only"><th>Sum Insured</th><td data-field="sumInsured"></td></tr>
+        <tr class="health-only"><th>Base Premium</th><td data-field="basePremium"></td></tr>
+        <tr class="health-only"><th>Rider Premium</th><td data-field="riderPremium"></td></tr>
+        <tr class="health-only"><th>Discount</th><td data-field="discount"></td></tr>
+        <tr class="motor-only"><th>IDV</th><td data-field="idv"></td></tr>
+        <tr class="motor-only"><th>Own Damage Premium</th><td data-field="odPremium"></td></tr>
+        <tr class="motor-only"><th>Zero Depreciation</th><td data-field="zeroDepPremium"></td></tr>
+        <tr class="motor-only"><th>NCB Discount</th><td data-field="ncbDiscount"></td></tr>
+        <tr class="motor-only"><th>Third Party Premium</th><td data-field="tpPremium"></td></tr>
         <tr><th>Net Premium</th><td data-field="netPremium"></td></tr>
         <tr><th>GST (18%)</th><td data-field="gst"></td></tr>
         <tr><th>Total Premium</th><td data-field="totalPremium"></td></tr>
@@ -47,19 +74,39 @@
 portal.guard();
 const customerId = portal.param('customerId');
 document.querySelector('[data-testid=quote-customer-id]').textContent = customerId;
+const isMotor = () => product.value === 'MOT-PVT';
+product.onchange = () => {
+  healthFields.hidden = isMotor();
+  motorFields.hidden = !isMotor();
+  quoteSection.hidden = true;
+};
+const numberOrUndefined = (el) => (el.value === '' ? undefined : Number(el.value));
 let quote;
 calculate.onclick = async () => {
   try {
     if (!product.value) throw new Error('Please select a product');
-    quote = await portal.withSpinner(() => portal.api('POST', '/api/quotes', {
-      customerId, productCode: product.value, sumInsured: Number(sumInsured.value),
-      tenureYears: Number(tenure.value), criticalIllness: ci.checked,
-    }));
+    document.querySelector('[role="alert"]').hidden = true;
+    const body = isMotor()
+      ? { customerId, productCode: product.value, idv: numberOrUndefined(idv), vehicleAgeYears: numberOrUndefined(vehicleAge),
+          ncbPercent: Number(ncb.value), zeroDep: zeroDep.checked }
+      : { customerId, productCode: product.value, sumInsured: Number(sumInsured.value),
+          tenureYears: Number(tenure.value), criticalIllness: ci.checked };
+    quote = await portal.withSpinner(() => portal.api('POST', '/api/quotes', body));
     const set = (f, v) => (document.querySelector(`[data-field=${f}]`).textContent = v);
-    set('quoteId', quote.quoteId); set('productName', quote.productName); set('sumInsured', portal.money(quote.sumInsured));
-    for (const k of ['basePremium', 'riderPremium', 'discount', 'netPremium', 'gst', 'totalPremium']) set(k, portal.money(quote.premium[k]));
+    set('quoteId', quote.quoteId); set('productName', quote.productName);
+    const motor = quote.productCode === 'MOT-PVT';
+    document.querySelectorAll('.health-only').forEach((r) => (r.hidden = motor));
+    document.querySelectorAll('.motor-only').forEach((r) => (r.hidden = !motor));
+    if (motor) {
+      set('idv', portal.money(quote.idv));
+      for (const k of ['odPremium', 'zeroDepPremium', 'ncbDiscount', 'tpPremium']) set(k, portal.money(quote.premium[k]));
+    } else {
+      set('sumInsured', portal.money(quote.sumInsured));
+      for (const k of ['basePremium', 'riderPremium', 'discount']) set(k, portal.money(quote.premium[k]));
+    }
+    for (const k of ['netPremium', 'gst', 'totalPremium']) set(k, portal.money(quote.premium[k]));
     quoteSection.hidden = false;
-  } catch (e) { portal.showError(e.message); }
+  } catch (e) { quoteSection.hidden = true; portal.showError(e.message); }
 };
 proceed.onclick = () => { location.href = '/application.html?quoteId=' + quote.quoteId; };
 </script>
