@@ -88,7 +88,7 @@ module.exports = defineConfig({
       name: 'ui-chromium',
       testDir: './tests/ui',
       dependencies: ['setup'],               // run 'setup' (login) first; if it fails, UI tests are skipped
-      use: { ...devices['Desktop Chrome'] }, // "..." copies all Desktop Chrome settings in here
+      use: { ...devices['Desktop Chrome'], storageState: '.auth/agent.json' }, // "..." copies all Desktop Chrome settings in here
     },
   ],
 });
