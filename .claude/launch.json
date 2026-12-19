@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mock-app",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["mock-app/server.js"],
+      "port": 3000
+    }
+  ]
+}
